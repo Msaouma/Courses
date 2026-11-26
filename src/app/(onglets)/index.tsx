@@ -1,4 +1,5 @@
 import BoutonPrincipal from "@/components/BoutonPrincipal";
+import EtatVide from "@/components/EtatVide";
 import LigneArticle from "@/components/LigneArticle";
 import { useCouleurs } from "@/hooks/useCouleurs";
 import { espacements, tailles } from "@/theme";
@@ -51,6 +52,7 @@ export default function Liste() {
           />
         ))}
       </ScrollView>
+      <EtatVide icone="cart-outline" texte="Ta liste est vide" />
     </View>
   );
 }
