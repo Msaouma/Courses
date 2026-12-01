@@ -1,5 +1,6 @@
 import { RAYONS } from "@/donnees/rayon";
 import { useCouleurs } from "@/hooks/useCouleurs";
+import { formaterPrix } from "@/outils/prix";
 import { espacements, tailles } from "@/theme";
 import type { Article } from "@/types";
 import { Ionicons } from "@expo/vector-icons";
@@ -22,9 +23,16 @@ export default function LigneArticle({
   onSupprimer,
 }: LigneArticleProps) {
   const c = useCouleurs();
-  const { id, nom, quantite, rayon, coche, image } = article;
+  const { id, nom, quantite, rayon, coche, image, prix } = article;
   const minimum = quantite <= 1;
   const infosRayon = RAYONS.find((r) => r.id === rayon);
+
+  const textePrix =
+    prix === undefined
+      ? "Prix non renseigné"
+      : quantite > 1
+        ? `${quantite} * ${formaterPrix(prix)} = ${formaterPrix(quantite * prix)}`
+        : formaterPrix(prix);
 
   return (
     <View
@@ -64,6 +72,14 @@ export default function LigneArticle({
           ]}
         >
           {nom}
+        </Text>
+        <Text
+          style={[
+            styles.prix,
+            { color: prix === undefined ? c.texteDoux : c.texte },
+          ]}
+        >
+          {textePrix}
         </Text>
         <View style={styles.rayon}>
           <View
@@ -152,4 +168,5 @@ const styles = StyleSheet.create({
   appuye: { opacity: 0.6 },
   desactive: { opacity: 0.35 },
   miniature: { width: 36, height: 36, borderRadius: espacements.xs },
+  prix: { fontSize: tailles.petit, fontWeight: "600" },
 });

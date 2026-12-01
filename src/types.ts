@@ -9,6 +9,7 @@ export type Article = {
   coche: boolean;
   codeBarres?: string;
   image?: string;
+  prix?: number;
 };
 
 export type Liste = {
@@ -24,13 +25,15 @@ export type Action =
       rayon: Rayon;
       codeBarres?: string;
       image?: string;
+      prix?: number;
     }
   | { type: "cocher"; id: string }
   | { type: "changerQuantite"; id: string; delta: number }
   | { type: "supprimer"; id: string }
   | { type: "viderCoches" }
   | { type: "charger"; liste: Liste }
-  | { type: "definirMagasin"; magasin: Magasin };
+  | { type: "definirMagasin"; magasin: Magasin }
+  | { type: "changerPrix"; id: string; prix: number | undefined };
 
 export type Produit = {
   code: string;

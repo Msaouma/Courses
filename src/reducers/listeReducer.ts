@@ -16,7 +16,9 @@ export const listeReducer = (state: Liste, action: Action): Liste => {
         return {
           ...state,
           articles: state.articles.map((a) =>
-            a.id === existant.id ? { ...a, quantite: a.quantite + 1 } : a,
+            a.id === existant.id
+              ? { ...a, quantite: a.quantite + 1, prix: action.prix ?? a.prix }
+              : a,
           ),
         };
       }
@@ -33,6 +35,7 @@ export const listeReducer = (state: Liste, action: Action): Liste => {
             coche: false,
             codeBarres: action.codeBarres,
             image: action.image,
+            prix: action.prix,
           },
         ],
       };
@@ -75,6 +78,14 @@ export const listeReducer = (state: Liste, action: Action): Liste => {
       return { ...state, magasin: action.magasin };
     }
 
+    case "changerPrix": {
+      return {
+        ...state,
+        articles: state.articles.map((a) =>
+          a.id === action.id ? { ...a, prix: action.prix } : a,
+        ),
+      };
+    }
     default: {
       const jamais: never = action;
       throw new Error(`Action inconnue : ${JSON.stringify(jamais)}`);
