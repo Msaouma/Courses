@@ -1,5 +1,5 @@
-import type { Rayon } from "@/donnees/rayon"; // pour l'utiliser ici
-export type { Rayon } from "@/donnees/rayon"; // pour les autres fichiers
+import type { Rayon } from "@/donnees/rayon";
+export type { Rayon } from "@/donnees/rayon";
 
 export type Article = {
   id: string;
@@ -30,3 +30,11 @@ export type Action =
   | { type: "supprimer"; id: string }
   | { type: "viderCoches" }
   | { type: "charger"; liste: Liste };
+
+export type Produit = {
+  code: string;
+  nom: string;
+  marque?: string;
+  image?: string;
+  nutriscore?: string;
+};

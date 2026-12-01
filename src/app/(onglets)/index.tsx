@@ -2,10 +2,11 @@ import BoutonPrincipal from "@/components/BoutonPrincipal";
 import EtatVide from "@/components/EtatVide";
 import LigneArticle from "@/components/LigneArticle";
 import { useListe } from "@/context/ListeContext";
-import { RAYONS } from "@/donnees/rayon"; // pour l'utiliser ici
+import { RAYONS } from "@/donnees/rayon";
 import { useCouleurs } from "@/hooks/useCouleurs";
 import { espacements, tailles } from "@/theme";
 import type { Rayon } from "@/types";
+import { Link } from "expo-router";
 import { useState } from "react";
 import {
   Alert,
@@ -22,6 +23,7 @@ export default function Liste() {
   const { liste, dispatch } = useListe();
   const c = useCouleurs();
   const [saisie, setSaisie] = useState("");
+  const [rayon, setRayon] = useState<Rayon>("autre");
 
   const sections = RAYONS.map((r) => ({
     titre: r.nom,
@@ -31,14 +33,12 @@ export default function Liste() {
 
   const restants = liste.articles.filter((a) => !a.coche).length;
 
-  const [rayon, setRayon] = useState<Rayon>("autre");
-
   const ajouter = () => {
     dispatch({
       type: "ajouter",
       id: Date.now().toString(),
       nom: saisie,
-      rayon: rayon,
+      rayon,
     });
     setSaisie("");
   };
@@ -80,7 +80,18 @@ export default function Liste() {
           desactive={saisie.trim() === ""}
         />
       </View>
+      <Link
+        href="/produit/3017620422003"
+        style={{
+          color: c.accent,
+          paddingHorizontal: espacements.m,
+          paddingBottom: espacements.s,
+        }}
+      >
+        Tester une fiche
+      </Link>
       <ScrollView
+        horizontal
         showsHorizontalScrollIndicator={false}
         style={styles.rangeeRayons}
         contentContainerStyle={styles.contenuRayons}
@@ -138,10 +149,10 @@ export default function Liste() {
         renderSectionHeader={({ section }) => (
           <View style={[styles.enTete, { backgroundColor: c.fond }]}>
             <View
-              style={[styles.pastille, { backgroundColor: section?.couleur }]}
+              style={[styles.pastille, { backgroundColor: section.couleur }]}
             />
             <Text style={[styles.titreSection, { color: c.texteDoux }]}>
-              {section?.titre}
+              {section.titre}
             </Text>
           </View>
         )}
