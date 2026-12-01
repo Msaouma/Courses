@@ -33,7 +33,19 @@
           "imageWidth": 76
         }
       ],
-      "expo-image"
+      "expo-image",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Courses utilise l'appareil photo pour scanner les codes-barres de tes produits."
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Courses utilise ta position pour enregistrer ton magasin et afficher la distance."
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

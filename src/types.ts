@@ -13,7 +13,7 @@ export type Article = {
 
 export type Liste = {
   articles: Article[];
-  magasin?: string;
+  magasin?: Magasin;
 };
 
 export type Action =
@@ -29,7 +29,8 @@ export type Action =
   | { type: "changerQuantite"; id: string; delta: number }
   | { type: "supprimer"; id: string }
   | { type: "viderCoches" }
-  | { type: "charger"; liste: Liste };
+  | { type: "charger"; liste: Liste }
+  | { type: "definirMagasin"; magasin: Magasin };
 
 export type Produit = {
   code: string;
@@ -37,4 +38,12 @@ export type Produit = {
   marque?: string;
   image?: string;
   nutriscore?: string;
+};
+
+export type Magasin = {
+  id: string;
+  nom: string;
+  adresse?: string;
+  latitude: number;
+  longitude: number;
 };

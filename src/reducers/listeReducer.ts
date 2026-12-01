@@ -71,6 +71,10 @@ export const listeReducer = (state: Liste, action: Action): Liste => {
       return action.liste;
     }
 
+    case "definirMagasin": {
+      return { ...state, magasin: action.magasin };
+    }
+
     default: {
       const jamais: never = action;
       throw new Error(`Action inconnue : ${JSON.stringify(jamais)}`);

@@ -1,54 +1,149 @@
+import BoutonPrincipal from "@/components/BoutonPrincipal";
+import EtatVide from "@/components/EtatVide";
 import { useCouleurs } from "@/hooks/useCouleurs";
-import { espacements } from "@/theme";
-import { StyleSheet, Text, View } from "react-native";
+import { espacements, tailles } from "@/theme";
+import { Ionicons } from "@expo/vector-icons";
+import { CameraView, useCameraPermissions } from "expo-camera";
+import * as Haptics from "expo-haptics";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  ActivityIndicator,
+  Linking,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 export default function Scanner() {
   const c = useCouleurs();
+  const [permission, demanderPermission] = useCameraPermissions();
+  const dejaScanne = useRef(false);
+  const [visible, setVisible] = useState(false);
+  useFocusEffect(
+    useCallback(() => {
+      setVisible(true);
+      dejaScanne.current = false;
+      return () => setVisible(false);
+    }, []),
+  );
+  const [lampe, setLampe] = useState(false);
+
+  useEffect(() => {
+    if (visible) dejaScanne.current = false;
+  }, [visible]);
+
+  const surScan = (code: string) => {
+    if (dejaScanne.current) return;
+    dejaScanne.current = true;
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    setLampe(false);
+    router.push(`/produit/${code}`);
+  };
+
+  if (!permission) {
+    return (
+      <View style={[styles.centre, { backgroundColor: c.fond }]}>
+        <ActivityIndicator size="large" color={c.accent} />
+      </View>
+    );
+  }
+
+  if (!permission.granted) {
+    return (
+      <View style={[styles.centre, { backgroundColor: c.fond }]}>
+        <EtatVide
+          icone="camera-outline"
+          texte="Pour scanner un produit, Courses a besoin de l'appareil photo."
+        />
+        {permission.canAskAgain ? (
+          <BoutonPrincipal
+            libelle="Autoriser la caméra"
+            onPress={demanderPermission}
+          />
+        ) : (
+          <BoutonPrincipal
+            libelle="Ouvrir les Réglages"
+            onPress={() => Linking.openSettings()}
+          />
+        )}
+      </View>
+    );
+  }
 
   return (
-    <View style={[styles.container, { backgroundColor: c.fond }]}>
-      <Text>Scanner</Text>
+    <View style={styles.ecran}>
+      {visible && (
+        <CameraView
+          style={StyleSheet.absoluteFill}
+          enableTorch={lampe}
+          barcodeScannerSettings={{
+            barcodeTypes: ["ean13", "ean8", "upc_a", "upc_e"],
+          }}
+          onBarcodeScanned={({ data }) => surScan(data)}
+        />
+      )}
+
+      {/* Le cadre de visée, par-dessus la caméra */}
+      <View style={styles.calque} pointerEvents="none">
+        <View style={styles.cadre} />
+        <Text style={styles.consigne}>Place le code-barres dans le cadre</Text>
+      </View>
+
+      {/* La lampe */}
+      <Pressable
+        onPress={() => setLampe((l) => !l)}
+        accessibilityRole="button"
+        accessibilityLabel={lampe ? "Éteindre la lampe" : "Allumer la lampe"}
+        style={[styles.boutonLampe, lampe && { backgroundColor: c.accent }]}
+      >
+        <Ionicons
+          name={lampe ? "flashlight" : "flashlight-outline"}
+          size={24}
+          color="#FFFFFF"
+        />
+      </Pressable>
     </View>
-    // <View style={[styles.container, { backgroundColor: c.fond }]}>
-    //   <Image
-    //     style={styles.image}
-    //     accessibilityLabel="Sweat zippé"
-    //     source={{
-    //       uri: "https://www.lecoqsportif.com/cdn/shop/files/1720440_1.jpg",
-    //     }}
-    //   />
-    //   <Text style={[styles.nom, { color: c.texte }]}>Sweat zippé</Text>
-    //   <Text style={[styles.prix, { color: c.texteDoux }]}>150,00 €</Text>
-    //   <Pressable
-    //     onPress={() => console.log("ajouter")}
-    //     style={({ pressed }) => [
-    //       styles.bouton,
-    //       { backgroundColor: c.accent },
-    //       pressed && styles.appuye,
-    //     ]}
-    //   >
-    //     <Text style={[{ color: c.surAccent }]}>Panier</Text>
-    //   </Pressable>
-    // </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  ecran: { flex: 1, backgroundColor: "#000000" },
+  centre: {
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    gap: espacements.xs,
+    gap: espacements.m,
+    padding: espacements.l,
   },
-  // image: { width: 240, height: 240, resizeMode: "contain" },
-  // bouton: {
-  //   paddingHorizontal: espacements.m,
-  //   paddingVertical: espacements.s,
-  //   borderRadius: espacements.xs,
-  //   marginTop: espacements.s,
-  // },
-  // appuye: { opacity: 0.7 },
-  // nom: { fontSize: tailles.titre, fontWeight: 900 },
-  // prix: { fontSize: tailles.petit, fontWeight: 400 },
-  // textBouton: { fontSize: tailles.normal, fontWeight: 600 },
+  calque: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: espacements.m,
+  },
+  cadre: {
+    width: 260,
+    height: 160,
+    borderWidth: 3,
+    borderColor: "#FFFFFF",
+    borderRadius: 16,
+  },
+  consigne: { color: "#FFFFFF", fontSize: tailles.normal, fontWeight: "600" },
+  boutonLampe: {
+    position: "absolute",
+    bottom: espacements.xl,
+    alignSelf: "center",
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "rgba(0,0,0,0.5)",
+  },
 });

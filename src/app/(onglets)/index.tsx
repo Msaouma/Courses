@@ -6,7 +6,7 @@ import { RAYONS } from "@/donnees/rayon";
 import { useCouleurs } from "@/hooks/useCouleurs";
 import { espacements, tailles } from "@/theme";
 import type { Rayon } from "@/types";
-import { Link } from "expo-router";
+import * as Haptics from "expo-haptics";
 import { useState } from "react";
 import {
   Alert,
@@ -80,16 +80,6 @@ export default function Liste() {
           desactive={saisie.trim() === ""}
         />
       </View>
-      <Link
-        href="/produit/3017620422003"
-        style={{
-          color: c.accent,
-          paddingHorizontal: espacements.m,
-          paddingBottom: espacements.s,
-        }}
-      >
-        Tester une fiche
-      </Link>
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
@@ -138,7 +128,10 @@ export default function Liste() {
         renderItem={({ item }) => (
           <LigneArticle
             article={item}
-            onCocher={(id) => dispatch({ type: "cocher", id })}
+            onCocher={(id) => {
+              Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+              dispatch({ type: "cocher", id });
+            }}
             onPlus={(id) => dispatch({ type: "changerQuantite", id, delta: 1 })}
             onMoins={(id) =>
               dispatch({ type: "changerQuantite", id, delta: -1 })
