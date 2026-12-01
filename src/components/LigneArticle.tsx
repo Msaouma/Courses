@@ -1,34 +1,16 @@
+import { RAYONS } from "@/donnees/rayon";
 import { useCouleurs } from "@/hooks/useCouleurs";
 import { espacements, tailles } from "@/theme";
-import type { Article, Rayon } from "@/types";
+import type { Article } from "@/types";
 import { Ionicons } from "@expo/vector-icons";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
-// 1. Ce que la ligne reçoit de son parent
 type LigneArticleProps = {
   article: Article;
   onCocher: (id: string) => void;
   onPlus: (id: string) => void;
   onMoins: (id: string) => void;
-};
-
-// 2. Le nom lisible et la couleur de chaque rayon
-const NOMS_RAYONS: Record<Rayon, string> = {
-  "fruits-legumes": "Fruits et légumes",
-  frais: "Frais",
-  epicerie: "Épicerie",
-  boissons: "Boissons",
-  hygiene: "Hygiène",
-  autre: "Autre",
-};
-
-const COULEURS_RAYONS: Record<Rayon, string> = {
-  "fruits-legumes": "#16A34A",
-  frais: "#0EA5E9",
-  epicerie: "#D97706",
-  boissons: "#7C3AED",
-  hygiene: "#DB2777",
-  autre: "#6B7280",
+  onSupprimer: (id: string) => void;
 };
 
 export default function LigneArticle({
@@ -36,10 +18,12 @@ export default function LigneArticle({
   onCocher,
   onPlus,
   onMoins,
+  onSupprimer,
 }: LigneArticleProps) {
   const c = useCouleurs();
   const { id, nom, quantite, rayon, coche } = article;
   const minimum = quantite <= 1;
+  const infosRayon = RAYONS.find((r) => r.id === rayon);
 
   return (
     <View
@@ -48,7 +32,6 @@ export default function LigneArticle({
         { backgroundColor: c.surface, borderBottomColor: c.bordure },
       ]}
     >
-      {/* 3. La case à cocher */}
       <Pressable
         onPress={() => onCocher(id)}
         accessibilityRole="checkbox"
@@ -64,8 +47,11 @@ export default function LigneArticle({
         {coche && <Ionicons name="checkmark" size={18} color={c.surAccent} />}
       </Pressable>
 
-      {/* 4. Le nom et le rayon */}
-      <View style={styles.infos}>
+      <Pressable
+        onLongPress={() => onSupprimer(id)}
+        accessibilityHint="Appui long pour supprimer"
+        style={styles.infos}
+      >
         <Text
           numberOfLines={1}
           style={[
@@ -78,18 +64,14 @@ export default function LigneArticle({
         </Text>
         <View style={styles.rayon}>
           <View
-            style={[
-              styles.pastille,
-              { backgroundColor: COULEURS_RAYONS[rayon] },
-            ]}
+            style={[styles.pastille, { backgroundColor: infosRayon?.couleur }]}
           />
           <Text style={[styles.texteRayon, { color: c.texteDoux }]}>
-            {NOMS_RAYONS[rayon]}
+            {infosRayon?.nom}
           </Text>
         </View>
-      </View>
+      </Pressable>
 
-      {/* 5. La quantité */}
       <View style={styles.quantite}>
         <Pressable
           onPress={() => onMoins(id)}
