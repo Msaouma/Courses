@@ -3,6 +3,7 @@ import { useCouleurs } from "@/hooks/useCouleurs";
 import { espacements, tailles } from "@/theme";
 import type { Article } from "@/types";
 import { Ionicons } from "@expo/vector-icons";
+import { Image } from "expo-image";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 
 type LigneArticleProps = {
@@ -21,7 +22,7 @@ export default function LigneArticle({
   onSupprimer,
 }: LigneArticleProps) {
   const c = useCouleurs();
-  const { id, nom, quantite, rayon, coche } = article;
+  const { id, nom, quantite, rayon, coche, image } = article;
   const minimum = quantite <= 1;
   const infosRayon = RAYONS.find((r) => r.id === rayon);
 
@@ -46,7 +47,9 @@ export default function LigneArticle({
       >
         {coche && <Ionicons name="checkmark" size={18} color={c.surAccent} />}
       </Pressable>
-
+      {image && (
+        <Image source={image} contentFit="contain" style={styles.miniature} />
+      )}
       <Pressable
         onLongPress={() => onSupprimer(id)}
         accessibilityHint="Appui long pour supprimer"
@@ -148,4 +151,5 @@ const styles = StyleSheet.create({
   },
   appuye: { opacity: 0.6 },
   desactive: { opacity: 0.35 },
+  miniature: { width: 36, height: 36, borderRadius: espacements.xs },
 });
