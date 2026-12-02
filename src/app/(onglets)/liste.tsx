@@ -1,24 +1,16 @@
 import BoutonPrincipal from "@/components/BoutonPrincipal";
+import ChoixRayon from "@/components/ChoixRayon";
 import EtatVide from "@/components/EtatVide";
 import LigneArticle from "@/components/LigneArticle";
 import { useListe } from "@/context/ListeContext";
 import { RAYONS } from "@/donnees/rayon";
 import { useCouleurs } from "@/hooks/useCouleurs";
+import { confirmerSuppression } from "@/outils/confirmer";
 import { espacements, tailles } from "@/theme";
 import type { Rayon } from "@/types";
 import * as Haptics from "expo-haptics";
-import { Link } from "expo-router";
 import { useState } from "react";
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  SectionList,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from "react-native";
+import { SectionList, StyleSheet, Text, TextInput, View } from "react-native";
 
 export default function Liste() {
   const { liste, dispatch } = useListe();
@@ -44,19 +36,13 @@ export default function Liste() {
     setSaisie("");
   };
 
-  const confirmerSuppression = (id: string) => {
-    const article = liste.articles.find((item) => item.id === id);
+  const supprimerAvecConfirmation = (id: string) => {
+    const article = liste.articles.find((a) => a.id === id);
     if (!article) return;
-    Alert.alert("Supprimer cet article ?", article.nom, [
-      { text: "Annuler", style: "cancel" },
-      {
-        text: "Supprimer",
-        style: "destructive",
-        onPress: () => dispatch({ type: "supprimer", id }),
-      },
-    ]);
+    confirmerSuppression(article.nom, () =>
+      dispatch({ type: "supprimer", id }),
+    );
   };
-
   return (
     <View style={[styles.ecran, { backgroundColor: c.fond }]}>
       <View style={styles.saisie}>
@@ -81,44 +67,7 @@ export default function Liste() {
           desactive={saisie.trim() === ""}
         />
       </View>
-      <Link
-        href="/rayon/fruits-legumes"
-        style={{ color: c.accent, paddingHorizontal: espacements.m }}
-      >
-        Tester un rayon
-      </Link>
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.rangeeRayons}
-        contentContainerStyle={styles.contenuRayons}
-      >
-        {RAYONS.map((r) => {
-          const choisi = r.id === rayon;
-          return (
-            <Pressable
-              key={r.id}
-              onPress={() => setRayon(r.id)}
-              accessibilityRole="radio"
-              accessibilityState={{ selected: choisi }}
-              style={[
-                styles.pilule,
-                {
-                  borderColor: c.bordure,
-                  backgroundColor: choisi ? c.accent : c.surface,
-                },
-              ]}
-            >
-              <View
-                style={[styles.pointRayon, { backgroundColor: r.couleur }]}
-              />
-              <Text style={{ color: choisi ? c.surAccent : c.texte }}>
-                {r.nom}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      <ChoixRayon valeur={rayon} onChange={setRayon} />
       {liste.articles.length > 0 && (
         <Text style={[styles.restants, { color: c.texteDoux }]}>
           {restants === 0
@@ -143,7 +92,7 @@ export default function Liste() {
             onMoins={(id) =>
               dispatch({ type: "changerQuantite", id, delta: -1 })
             }
-            onSupprimer={confirmerSuppression}
+            onSupprimer={supprimerAvecConfirmation}
           />
         )}
         renderSectionHeader={({ section }) => (
@@ -198,20 +147,4 @@ const styles = StyleSheet.create({
     paddingHorizontal: espacements.m,
     paddingBottom: espacements.s,
   },
-  rangeeRayons: { flexGrow: 0 },
-  contenuRayons: {
-    gap: espacements.s,
-    paddingHorizontal: espacements.m,
-    paddingBottom: espacements.s,
-  },
-  pilule: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: espacements.xs,
-    paddingHorizontal: espacements.m,
-    paddingVertical: espacements.s,
-    borderRadius: 999,
-    borderWidth: 1,
-  },
-  pointRayon: { width: 8, height: 8, borderRadius: 4 },
 });

@@ -4,11 +4,23 @@ import LigneArticle from "@/components/LigneArticle";
 import { useListe } from "@/context/ListeContext";
 import { RAYONS } from "@/donnees/rayon";
 import { useCouleurs } from "@/hooks/useCouleurs";
+import { confirmerSuppression } from "@/outils/confirmer";
 import { formaterPrix, lirePrix, totalArticles } from "@/outils/prix";
 import { espacements, tailles } from "@/theme";
+import type { Article } from "@/types";
 import { Stack, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { FlatList, StyleSheet, Text, TextInput, View } from "react-native";
+import {
+    FlatList,
+    KeyboardAvoidingView,
+    Modal,
+    Platform,
+    Pressable,
+    StyleSheet,
+    Text,
+    TextInput,
+    View,
+} from "react-native";
 
 export default function EcranRayon() {
   // 1. Les hooks, tous en haut
@@ -17,6 +29,10 @@ export default function EcranRayon() {
   const c = useCouleurs();
   const [saisieNom, setSaisieNom] = useState("");
   const [saisiePrix, setSaisiePrix] = useState("");
+  const [articleEnEdition, setArticleEnEdition] = useState<Article | null>(
+    null,
+  );
+  const [nouveauPrix, setNouveauPrix] = useState("");
 
   // 2. Le rayon, retrouvé grâce à l'adresse
   const rayon = RAYONS.find((r) => r.id === id);
@@ -54,6 +70,31 @@ export default function EcranRayon() {
     borderColor: c.bordure,
   };
 
+  const ouvrirEdition = (articleId: string) => {
+    const article = articles.find((a) => a.id === articleId);
+    if (!article) return;
+    setArticleEnEdition(article);
+    setNouveauPrix(
+      article.prix === undefined
+        ? ""
+        : (article.prix / 100).toFixed(2).replace(".", ","),
+    );
+  };
+
+  const fermerEdition = () => {
+    setArticleEnEdition(null);
+    setNouveauPrix("");
+  };
+
+  const enregistrerPrix = () => {
+    if (!articleEnEdition) return;
+    dispatch({
+      type: "changerPrix",
+      id: articleEnEdition.id,
+      prix: lirePrix(nouveauPrix),
+    });
+    fermerEdition();
+  };
   return (
     <View style={[styles.ecran, { backgroundColor: c.fond }]}>
       <Stack.Screen
@@ -105,8 +146,11 @@ export default function EcranRayon() {
               dispatch({ type: "changerQuantite", id: articleId, delta: -1 })
             }
             onSupprimer={(articleId) =>
-              dispatch({ type: "supprimer", id: articleId })
+              confirmerSuppression(item.nom, () =>
+                dispatch({ type: "supprimer", id: articleId }),
+              )
             }
+            onChangerPrix={ouvrirEdition}
           />
         )}
         ListEmptyComponent={
@@ -133,6 +177,58 @@ export default function EcranRayon() {
           Dans le chariot : {formaterPrix(totalChariot)}
         </Text>
       </View>
+
+      <Modal
+        visible={articleEnEdition !== null}
+        transparent
+        animationType="fade"
+        onRequestClose={fermerEdition}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={styles.voile}
+        >
+          <View style={[styles.fenetre, { backgroundColor: c.surface }]}>
+            <Text style={[styles.titreFenetre, { color: c.texte }]}>
+              Prix de {articleEnEdition?.nom}
+            </Text>
+
+            <TextInput
+              value={nouveauPrix}
+              onChangeText={setNouveauPrix}
+              onSubmitEditing={enregistrerPrix}
+              keyboardType="decimal-pad"
+              autoFocus
+              placeholder="Prix en euros"
+              placeholderTextColor={c.texteDoux}
+              style={[
+                styles.champ,
+                {
+                  color: c.texte,
+                  backgroundColor: c.fond,
+                  borderColor: c.bordure,
+                },
+              ]}
+            />
+
+            <View style={styles.boutons}>
+              <Pressable
+                onPress={fermerEdition}
+                accessibilityRole="button"
+                style={styles.annuler}
+              >
+                <Text style={{ color: c.texteDoux, fontSize: tailles.normal }}>
+                  Annuler
+                </Text>
+              </Pressable>
+              <BoutonPrincipal
+                libelle="Enregistrer"
+                onPress={enregistrerPrix}
+              />
+            </View>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
     </View>
   );
 }
@@ -154,4 +250,23 @@ const styles = StyleSheet.create({
   pied: { padding: espacements.m, gap: espacements.xs, borderTopWidth: 1 },
   total: { fontSize: tailles.normal, fontWeight: "700" },
   chariot: { fontSize: tailles.petit },
+  voile: {
+    flex: 1,
+    justifyContent: "center",
+    padding: espacements.l,
+    backgroundColor: "rgba(0,0,0,0.5)",
+  },
+  fenetre: { borderRadius: 16, padding: espacements.l, gap: espacements.m },
+  titreFenetre: { fontSize: tailles.titre, fontWeight: "700" },
+  boutons: {
+    flexDirection: "row",
+    justifyContent: "flex-end",
+    alignItems: "center",
+    gap: espacements.m,
+  },
+  annuler: {
+    minHeight: 44,
+    justifyContent: "center",
+    paddingHorizontal: espacements.s,
+  },
 });

@@ -1,12 +1,15 @@
 import BoutonPrincipal from "@/components/BoutonPrincipal";
+import ChoixRayon from "@/components/ChoixRayon";
 import EtatVide from "@/components/EtatVide";
 import { useListe } from "@/context/ListeContext";
 import { useCouleurs } from "@/hooks/useCouleurs";
 import { useProduit } from "@/hooks/useProduit";
 import { espacements, tailles } from "@/theme";
+import type { Rayon } from "@/types";
 import { Ionicons } from "@expo/vector-icons";
 import { Image } from "expo-image";
 import { router, Stack, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
 import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
 
 const COULEURS_NUTRISCORE: Record<string, string> = {
@@ -22,6 +25,7 @@ export default function FicheProduit() {
   const { produit, chargement, erreur, recharger } = useProduit(code);
   const { dispatch } = useListe();
   const c = useCouleurs();
+  const [rayon, setRayon] = useState<Rayon>("autre");
 
   if (chargement) {
     return (
@@ -63,7 +67,7 @@ export default function FicheProduit() {
       type: "ajouter",
       id: Date.now().toString(),
       nom: produit.nom,
-      rayon: "autre",
+      rayon: rayon,
       codeBarres: code,
       image: produit.image,
     });
@@ -99,6 +103,13 @@ export default function FicheProduit() {
         </View>
       )}
 
+      <View style={styles.blocRayon}>
+        <Text style={[styles.question, { color: c.texte }]}>
+          Dans quel rayon ?
+        </Text>
+        <ChoixRayon valeur={rayon} onChange={setRayon} />
+      </View>
+
       <BoutonPrincipal libelle="Ajouter à la liste" onPress={ajouter} />
     </View>
   );
@@ -127,4 +138,10 @@ const styles = StyleSheet.create({
     borderRadius: 999,
   },
   lettreNutri: { color: "#FFFFFF", fontWeight: "700" },
+  blocRayon: { alignSelf: "stretch", gap: espacements.s },
+  question: {
+    fontSize: tailles.normal,
+    fontWeight: "600",
+    paddingHorizontal: espacements.m,
+  },
 });

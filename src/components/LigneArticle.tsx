@@ -13,6 +13,7 @@ type LigneArticleProps = {
   onPlus: (id: string) => void;
   onMoins: (id: string) => void;
   onSupprimer: (id: string) => void;
+  onChangerPrix?: (id: string) => void;
 };
 
 export default function LigneArticle({
@@ -21,6 +22,7 @@ export default function LigneArticle({
   onPlus,
   onMoins,
   onSupprimer,
+  onChangerPrix,
 }: LigneArticleProps) {
   const c = useCouleurs();
   const { id, nom, quantite, rayon, coche, image, prix } = article;
@@ -73,14 +75,23 @@ export default function LigneArticle({
         >
           {nom}
         </Text>
-        <Text
-          style={[
-            styles.prix,
-            { color: prix === undefined ? c.texteDoux : c.texte },
-          ]}
+        <Pressable
+          onPress={onChangerPrix ? () => onChangerPrix(id) : undefined}
+          onLongPress={() => onSupprimer(id)}
+          disabled={!onChangerPrix}
+          accessibilityRole="button"
+          accessibilityLabel={`Modifier le prix de ${nom}`}
+          hitSlop={6}
         >
-          {textePrix}
-        </Text>
+          <Text
+            style={[
+              styles.prix,
+              { color: prix === undefined ? c.texteDoux : c.texte },
+            ]}
+          >
+            {textePrix}
+          </Text>
+        </Pressable>
         <View style={styles.rayon}>
           <View
             style={[styles.pastille, { backgroundColor: infosRayon?.couleur }]}

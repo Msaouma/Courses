@@ -17,7 +17,12 @@ export const listeReducer = (state: Liste, action: Action): Liste => {
           ...state,
           articles: state.articles.map((a) =>
             a.id === existant.id
-              ? { ...a, quantite: a.quantite + 1, prix: action.prix ?? a.prix }
+              ? {
+                  ...a,
+                  quantite: a.quantite + 1,
+                  prix: action.prix ?? a.prix,
+                  rayon: action.rayon,
+                }
               : a,
           ),
         };
