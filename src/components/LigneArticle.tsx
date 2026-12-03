@@ -1,11 +1,12 @@
 import { RAYONS } from "@/donnees/rayon";
 import { useCouleurs } from "@/hooks/useCouleurs";
 import { formaterPrix } from "@/outils/prix";
-import { espacements, tailles } from "@/theme";
+import { arrondis, espacements, tailles } from "@/theme";
 import type { Article } from "@/types";
-import { Ionicons } from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Image } from "expo-image";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { useEffect, useRef } from "react";
+import { Animated, Pressable, StyleSheet, Text, View } from "react-native";
 
 type LigneArticleProps = {
   article: Article;
@@ -26,40 +27,74 @@ export default function LigneArticle({
 }: LigneArticleProps) {
   const c = useCouleurs();
   const { id, nom, quantite, rayon, coche, image, prix } = article;
-  const minimum = quantite <= 1;
   const infosRayon = RAYONS.find((r) => r.id === rayon);
+  const minimum = quantite <= 1;
+
+  // Le rebond de la case : une valeur animée, relancée à chaque changement de « coche »
+  const echelle = useRef(new Animated.Value(1)).current;
+  const premierRendu = useRef(true);
+
+  useEffect(() => {
+    if (premierRendu.current) {
+      premierRendu.current = false;
+      return;
+    }
+    echelle.setValue(0.7);
+    Animated.spring(echelle, {
+      toValue: 1,
+      friction: 3,
+      useNativeDriver: true,
+    }).start();
+  }, [coche]);
 
   const textePrix =
     prix === undefined
-      ? "Prix non renseigné"
+      ? "Sans prix"
       : quantite > 1
-        ? `${quantite} * ${formaterPrix(prix)} = ${formaterPrix(quantite * prix)}`
+        ? `${quantite} × ${formaterPrix(prix)} = ${formaterPrix(quantite * prix)}`
         : formaterPrix(prix);
 
   return (
     <View
       style={[
-        styles.ligne,
-        { backgroundColor: c.surface, borderBottomColor: c.bordure },
+        styles.carte,
+        { backgroundColor: c.surface },
+        coche && styles.estompee,
       ]}
     >
+      {/* La case à cocher, qui rebondit */}
       <Pressable
         onPress={() => onCocher(id)}
         accessibilityRole="checkbox"
         accessibilityState={{ checked: coche }}
         accessibilityLabel={`Cocher ${nom}`}
         hitSlop={8}
-        style={[
-          styles.case,
-          { borderColor: coche ? c.accent : c.bordure },
-          coche && { backgroundColor: c.accent },
-        ]}
       >
-        {coche && <Ionicons name="checkmark" size={18} color={c.surAccent} />}
+        <Animated.View
+          style={[
+            styles.case,
+            {
+              borderColor: coche ? c.accent : c.bordure,
+              transform: [{ scale: echelle }],
+            },
+            coche && { backgroundColor: c.accent },
+          ]}
+        >
+          {coche && (
+            <MaterialCommunityIcons
+              name="check-bold"
+              size={18}
+              color={c.surAccent}
+            />
+          )}
+        </Animated.View>
       </Pressable>
+
       {image && (
         <Image source={image} contentFit="contain" style={styles.miniature} />
       )}
+
+      {/* Le nom, puis le prix et le rayon */}
       <Pressable
         onLongPress={() => onSupprimer(id)}
         accessibilityHint="Appui long pour supprimer"
@@ -70,69 +105,72 @@ export default function LigneArticle({
           style={[
             styles.nom,
             { color: c.texte },
-            coche && { color: c.texteDoux, textDecorationLine: "line-through" },
+            coche && { textDecorationLine: "line-through", color: c.texteDoux },
           ]}
         >
           {nom}
         </Text>
-        <Pressable
-          onPress={onChangerPrix ? () => onChangerPrix(id) : undefined}
-          onLongPress={() => onSupprimer(id)}
-          disabled={!onChangerPrix}
-          accessibilityRole="button"
-          accessibilityLabel={`Modifier le prix de ${nom}`}
-          hitSlop={6}
-        >
-          <Text
-            style={[
-              styles.prix,
-              { color: prix === undefined ? c.texteDoux : c.texte },
-            ]}
+        <View style={styles.details}>
+          <Pressable
+            onPress={onChangerPrix ? () => onChangerPrix(id) : undefined}
+            onLongPress={() => onSupprimer(id)}
+            accessibilityRole="button"
+            accessibilityLabel={`Modifier le prix de ${nom}`}
+            hitSlop={6}
           >
-            {textePrix}
-          </Text>
-        </Pressable>
-        <View style={styles.rayon}>
+            <Text
+              style={[
+                styles.prix,
+                { color: prix === undefined ? c.texteDoux : c.texte },
+              ]}
+            >
+              {textePrix}
+            </Text>
+          </Pressable>
+          <Text style={[styles.point, { color: c.texteDoux }]}>·</Text>
           <View
             style={[styles.pastille, { backgroundColor: infosRayon?.couleur }]}
           />
-          <Text style={[styles.texteRayon, { color: c.texteDoux }]}>
+          <Text
+            style={[styles.rayon, { color: c.texteDoux }]}
+            numberOfLines={1}
+          >
             {infosRayon?.nom}
           </Text>
         </View>
       </Pressable>
 
-      <View style={styles.quantite}>
+      {/* La pilule de quantité */}
+      <View style={[styles.pilule, { backgroundColor: c.fond }]}>
         <Pressable
           onPress={() => onMoins(id)}
           disabled={minimum}
           accessibilityRole="button"
           accessibilityLabel={`Diminuer la quantité de ${nom}`}
-          hitSlop={8}
+          hitSlop={6}
           style={({ pressed }) => [
-            styles.bouton,
-            { borderColor: c.bordure },
+            styles.boutonQuantite,
             pressed && styles.appuye,
-            minimum && styles.desactive,
           ]}
         >
-          <Ionicons name="remove" size={18} color={c.texte} />
+          <MaterialCommunityIcons
+            name="minus"
+            size={18}
+            color={minimum ? c.bordure : c.texte}
+          />
         </Pressable>
-
         <Text style={[styles.nombre, { color: c.texte }]}>{quantite}</Text>
-
         <Pressable
           onPress={() => onPlus(id)}
           accessibilityRole="button"
           accessibilityLabel={`Augmenter la quantité de ${nom}`}
-          hitSlop={8}
+          hitSlop={6}
           style={({ pressed }) => [
-            styles.bouton,
-            { borderColor: c.bordure },
+            styles.boutonQuantite,
             pressed && styles.appuye,
           ]}
         >
-          <Ionicons name="add" size={18} color={c.texte} />
+          <MaterialCommunityIcons name="plus" size={18} color={c.accent} />
         </Pressable>
       </View>
     </View>
@@ -140,44 +178,50 @@ export default function LigneArticle({
 }
 
 const styles = StyleSheet.create({
-  ligne: {
+  carte: {
     flexDirection: "row",
     alignItems: "center",
     gap: espacements.m,
-    paddingVertical: espacements.m,
-    paddingHorizontal: espacements.m,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    marginHorizontal: espacements.m,
+    marginVertical: espacements.xs,
+    padding: espacements.m,
+    borderRadius: arrondis.moyen,
   },
+  estompee: { opacity: 0.6 },
   case: {
-    width: 28,
-    height: 28,
-    borderRadius: 14,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
     borderWidth: 2,
     alignItems: "center",
     justifyContent: "center",
   },
-  infos: { flex: 1, gap: espacements.xs },
-  nom: { fontSize: tailles.normal, fontWeight: "600" },
-  rayon: { flexDirection: "row", alignItems: "center", gap: espacements.xs },
+  miniature: { width: 40, height: 40, borderRadius: arrondis.petit },
+  infos: { flex: 1, gap: 4 },
+  nom: { fontSize: tailles.normal, fontWeight: "700" },
+  details: { flexDirection: "row", alignItems: "center", gap: 6 },
+  prix: { fontSize: tailles.petit, fontWeight: "600" },
+  point: { fontSize: tailles.petit },
   pastille: { width: 8, height: 8, borderRadius: 4 },
-  texteRayon: { fontSize: tailles.petit },
-  quantite: { flexDirection: "row", alignItems: "center", gap: espacements.s },
-  bouton: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    borderWidth: 1,
+  rayon: { fontSize: tailles.petit, flexShrink: 1 },
+  pilule: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: arrondis.pilule,
+    padding: 2,
+  },
+  boutonQuantite: {
+    width: 34,
+    height: 34,
     alignItems: "center",
     justifyContent: "center",
+    borderRadius: 17,
   },
   nombre: {
-    minWidth: 24,
+    minWidth: 22,
     textAlign: "center",
     fontSize: tailles.normal,
-    fontWeight: "600",
+    fontWeight: "700",
   },
-  appuye: { opacity: 0.6 },
-  desactive: { opacity: 0.35 },
-  miniature: { width: 36, height: 36, borderRadius: espacements.xs },
-  prix: { fontSize: tailles.petit, fontWeight: "600" },
+  appuye: { opacity: 0.5 },
 });

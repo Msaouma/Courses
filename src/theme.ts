@@ -8,6 +8,8 @@ export const couleurs = {
     accent: "#1D4ED8",
     danger: "#B42318",
     surAccent: "#FFFFFF",
+    accentDoux: "#E0E7FF",
+    desactive: "#E5E7EB",
   },
   sombre: {
     fond: "#0F1115",
@@ -18,6 +20,8 @@ export const couleurs = {
     accent: "#60A5FA",
     danger: "#F87171",
     surAccent: "#0F1115",
+    accentDoux: "#1E2A4A",
+    desactive: "#2D323B",
   },
 };
 
@@ -34,5 +38,7 @@ export const tailles = {
   normal: 16,
   titre: 24,
 };
+
+export const arrondis = { petit: 8, moyen: 14, grand: 20, pilule: 999 };
 
 export type Couleurs = typeof couleurs.clair;

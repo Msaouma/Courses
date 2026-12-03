@@ -1,17 +1,20 @@
 import BoutonPrincipal from "@/components/BoutonPrincipal";
+import LigneReglage from "@/components/LigneReglage";
+import Section from "@/components/Section";
 import { useListe } from "@/context/ListeContext";
 import { MAGASINS } from "@/donnees/magasins";
 import { useCouleurs } from "@/hooks/useCouleurs";
 import { distanceEnMetres, formaterDistance } from "@/outils/distance";
 import { activerRappel, desactiverRappel, rappelActif } from "@/outils/rappels";
-import { espacements, tailles } from "@/theme";
+import { arrondis, espacements, tailles } from "@/theme";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as Location from "expo-location";
 import { useEffect, useState } from "react";
-
 import {
   ActivityIndicator,
-  Alert,
-  Pressable,
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
   ScrollView,
   StyleSheet,
   Switch,
@@ -20,7 +23,7 @@ import {
   View,
 } from "react-native";
 
-// Demander la permission puis lire la position actuelle
+// Les trois fonctions « outils » ne changent pas
 async function obtenirPosition() {
   const { status } = await Location.requestForegroundPermissionsAsync();
   if (status !== "granted") {
@@ -35,7 +38,6 @@ async function obtenirPosition() {
   };
 }
 
-// Transformer une adresse en coordonnées (géocodage)
 async function coordonneesDe(adresse: string) {
   const resultats = await Location.geocodeAsync(adresse);
   if (resultats.length === 0) {
@@ -47,7 +49,6 @@ async function coordonneesDe(adresse: string) {
   return { latitude, longitude };
 }
 
-// Transformer des coordonnées en adresse lisible (géocodage inverse)
 async function adresseDe(coords: { latitude: number; longitude: number }) {
   const [lieu] = await Location.reverseGeocodeAsync(coords);
   if (!lieu) return undefined;
@@ -63,7 +64,7 @@ export default function Reglages() {
   const [distance, setDistance] = useState<number | null>(null);
   const [nomMagasin, setNomMagasin] = useState("");
   const [adresseMagasin, setAdresseMagasin] = useState("");
-
+  const [ajoutOuvert, setAjoutOuvert] = useState(false);
   const [rappel, setRappel] = useState(false);
   const [erreurRappel, setErreurRappel] = useState<string | null>(null);
 
@@ -73,15 +74,20 @@ export default function Reglages() {
 
   const magasin = liste.magasin;
 
+  // Les magasins à afficher : ceux de départ, plus le magasin enregistré s'il n'en fait pas partie
+  const magasinsAffiches =
+    magasin && !MAGASINS.some((m) => m.id === magasin.id)
+      ? [...MAGASINS, magasin]
+      : MAGASINS;
+
   const basculerRappel = async (actif: boolean) => {
     setErreurRappel(null);
     if (actif) {
       const accorde = await activerRappel();
-      if (!accorde) {
+      if (!accorde)
         setErreurRappel(
           "Autorise les notifications dans les Réglages de ton iPhone.",
         );
-      }
       setRappel(accorde);
     } else {
       await desactiverRappel();
@@ -89,11 +95,30 @@ export default function Reglages() {
     }
   };
 
-  // A. Enregistrer le magasin à partir d'une adresse tapée
-  const enregistrerAdresse = async () => {
+  // Le schéma commun : chargement, travail, erreur, fin
+  const avecRecherche = async (
+    travail: () => Promise<void>,
+    messageParDefaut: string,
+  ) => {
     setRecherche(true);
     setErreur(null);
     try {
+      await travail();
+    } catch (err) {
+      setErreur(err instanceof Error ? err.message : messageParDefaut);
+    } finally {
+      setRecherche(false);
+    }
+  };
+
+  const fermerAjout = () => {
+    setAjoutOuvert(false);
+    setNomMagasin("");
+    setAdresseMagasin("");
+  };
+
+  const enregistrerAdresse = () =>
+    avecRecherche(async () => {
       const coords = await coordonneesDe(adresseMagasin.trim());
       dispatch({
         type: "definirMagasin",
@@ -105,20 +130,11 @@ export default function Reglages() {
         },
       });
       setDistance(null);
-      setNomMagasin("");
-      setAdresseMagasin("");
-    } catch (err) {
-      setErreur(err instanceof Error ? err.message : "Adresse introuvable.");
-    } finally {
-      setRecherche(false);
-    }
-  };
+      fermerAjout();
+    }, "Adresse introuvable.");
 
-  // B. Enregistrer le magasin à la position actuelle, avec son adresse retrouvée
-  const enregistrerIci = async () => {
-    setRecherche(true);
-    setErreur(null);
-    try {
+  const enregistrerIci = () =>
+    avecRecherche(async () => {
       const ici = await obtenirPosition();
       const adresse = await adresseDe(ici);
       dispatch({
@@ -131,33 +147,18 @@ export default function Reglages() {
         },
       });
       setDistance(0);
-      setNomMagasin("");
-    } catch (err) {
-      setErreur(err instanceof Error ? err.message : "Position introuvable.");
-    } finally {
-      setRecherche(false);
-    }
-  };
+      fermerAjout();
+    }, "Position introuvable.");
 
-  // C. Mesurer la distance jusqu'au magasin
-  const mesurerDistance = async () => {
-    if (!magasin) return;
-    setRecherche(true);
-    setErreur(null);
-    try {
+  const mesurerDistance = () =>
+    avecRecherche(async () => {
+      if (!magasin) return;
       const ici = await obtenirPosition();
       setDistance(distanceEnMetres(ici, magasin));
-    } catch (err) {
-      setErreur(err instanceof Error ? err.message : "Position introuvable.");
-    } finally {
-      setRecherche(false);
-    }
-  };
+    }, "Position introuvable.");
 
-  const choisirLePlusProche = async () => {
-    setRecherche(true);
-    setErreur(null);
-    try {
+  const choisirLePlusProche = () =>
+    avecRecherche(async () => {
       const ici = await obtenirPosition();
       const tries = MAGASINS.map((m) => ({
         magasin: m,
@@ -165,223 +166,193 @@ export default function Reglages() {
       })).sort((a, b) => a.metres - b.metres);
       dispatch({ type: "definirMagasin", magasin: tries[0].magasin });
       setDistance(tries[0].metres);
-    } catch (err) {
-      setErreur(err instanceof Error ? err.message : "Position introuvable.");
-    } finally {
-      setRecherche(false);
-    }
+    }, "Position introuvable.");
+
+  const choisir = (m: (typeof magasinsAffiches)[number]) => {
+    dispatch({ type: "definirMagasin", magasin: m });
+    setDistance(null);
   };
-
-  const nbCoches = liste.articles.filter((a) => a.coche).length;
-
-  const confirmerVidage = () => {
-    Alert.alert(
-      "Vider les articles cochés ?",
-      `${nbCoches} article${nbCoches > 1 ? "s" : ""} seront retirés de la liste.`,
-      [
-        { text: "Annuler", style: "cancel" },
-        {
-          text: "Vider",
-          style: "destructive",
-          onPress: () => dispatch({ type: "viderCoches" }),
-        },
-      ],
-    );
-  };
-
-  const styleChamp = [
-    styles.champ,
-    { color: c.texte, backgroundColor: c.fond, borderColor: c.bordure },
-  ];
 
   return (
-    <ScrollView
-      style={{ backgroundColor: c.fond }}
-      contentContainerStyle={styles.contenu}
-      keyboardShouldPersistTaps="handled"
-    >
-      <View
-        style={[
-          styles.carte,
-          { backgroundColor: c.surface, borderColor: c.bordure },
-        ]}
+    <>
+      <ScrollView
+        style={{ backgroundColor: c.fond }}
+        contentContainerStyle={styles.contenu}
+        keyboardShouldPersistTaps="handled"
       >
-        <Text style={[styles.sousTitre, { color: c.texte }]}>Ma liste</Text>
-        <Text style={[styles.texte, { color: c.texteDoux }]}>
-          {nbCoches === 0
-            ? "Aucun article coché."
-            : `${nbCoches} article${nbCoches > 1 ? "s" : ""} dans le chariot.`}
-        </Text>
-        <BoutonPrincipal
-          libelle="Vider les articles cochés"
-          onPress={confirmerVidage}
-          desactive={nbCoches === 0}
-        />
-      </View>
-      <View
-        style={[
-          styles.carte,
-          { backgroundColor: c.surface, borderColor: c.bordure },
-        ]}
-      >
-        <Text style={[styles.titre, { color: c.texte }]}>Mon magasin</Text>
+        {/* MON MAGASIN */}
+        <Section titre="Mon magasin">
+          {magasinsAffiches.map((m) => {
+            const choisi = magasin?.id === m.id;
+            const sousTitre =
+              choisi && distance !== null
+                ? `À ${formaterDistance(distance)} · ${m.adresse ?? ""}`
+                : m.adresse;
+            return (
+              <LigneReglage
+                key={m.id}
+                icone="store-outline"
+                titre={m.nom}
+                sousTitre={sousTitre}
+                onPress={() => choisir(m)}
+                droite={
+                  choisi && (
+                    <MaterialCommunityIcons
+                      name="check"
+                      size={22}
+                      color={c.accent}
+                    />
+                  )
+                }
+              />
+            );
+          })}
+          <LigneReglage
+            icone="map-marker-radius-outline"
+            titre="Le plus proche"
+            sousTitre="Choisir selon ma position"
+            onPress={choisirLePlusProche}
+          />
+          {magasin && (
+            <LigneReglage
+              icone="crosshairs-gps"
+              titre="Où suis-je ?"
+              sousTitre={`Distance jusqu'à ${magasin.nom}`}
+              onPress={mesurerDistance}
+            />
+          )}
+          <LigneReglage
+            icone="plus"
+            titre="Ajouter un magasin"
+            onPress={() => setAjoutOuvert(true)}
+            derniere
+          />
+        </Section>
 
-        {/* Le magasin enregistré */}
-        {magasin ? (
-          <View style={styles.bloc}>
-            <Text style={[styles.nom, { color: c.texte }]}>{magasin.nom}</Text>
-            {magasin.adresse && (
-              <Text style={[styles.texte, { color: c.texteDoux }]}>
-                {magasin.adresse}
-              </Text>
+        {(recherche || erreur) && (
+          <View style={styles.etat}>
+            {recherche && <ActivityIndicator color={c.accent} />}
+            {erreur && (
+              <Text style={[styles.erreur, { color: c.danger }]}>{erreur}</Text>
             )}
           </View>
-        ) : (
-          <Text style={[styles.texte, { color: c.texteDoux }]}>
-            Aucun magasin enregistré. Tape son adresse, ou va sur place et
-            touche « Je suis à mon magasin ».
-          </Text>
         )}
 
-        {distance !== null && magasin && (
-          <Text style={[styles.distance, { color: c.texte }]}>
-            Tu es à {formaterDistance(distance)} de {magasin.nom}
-          </Text>
-        )}
-
-        {erreur && (
-          <Text style={[styles.texte, { color: c.danger }]}>{erreur}</Text>
-        )}
-        {recherche && <ActivityIndicator color={c.accent} />}
-
-        {magasin && (
-          <BoutonPrincipal
-            libelle="Où suis-je ?"
-            onPress={mesurerDistance}
-            desactive={recherche}
+        {/* RAPPEL */}
+        <Section titre="Rappel">
+          <LigneReglage
+            icone="bell-outline"
+            titre="Rappel de courses"
+            sousTitre="Tous les samedis à 10 h"
+            droite={
+              <Switch
+                value={rappel}
+                onValueChange={basculerRappel}
+                trackColor={{ true: c.accent, false: c.bordure }}
+                accessibilityLabel="Rappel de courses du samedi"
+              />
+            }
+            derniere
           />
-        )}
-      </View>
-
-      {MAGASINS.map((m) => {
-        const choisi = magasin?.id === m.id;
-        return (
-          <Pressable
-            key={m.id}
-            onPress={() => dispatch({ type: "definirMagasin", magasin: m })}
-            accessibilityRole="radio"
-            accessibilityState={{ selected: choisi }}
-            style={[
-              styles.choix,
-              { borderColor: choisi ? c.accent : c.bordure },
-            ]}
-          >
-            <Text style={[styles.nom, { color: c.texte }]}>{m.nom}</Text>
-            <Text style={[styles.texte, { color: c.texteDoux }]}>
-              {m.adresse}
-            </Text>
-          </Pressable>
-        );
-      })}
-
-      <View
-        style={[
-          styles.carte,
-          { backgroundColor: c.surface, borderColor: c.bordure },
-        ]}
-      >
-        <View style={styles.rangee}>
-          <View style={styles.infosRappel}>
-            <Text style={[styles.sousTitre, { color: c.texte }]}>
-              Rappel de courses
-            </Text>
-            <Text style={[styles.texte, { color: c.texteDoux }]}>
-              Tous les samedis à 10 h
-            </Text>
-          </View>
-          <Switch
-            value={rappel}
-            onValueChange={basculerRappel}
-            trackColor={{ true: c.accent, false: c.bordure }}
-            accessibilityLabel="Rappel de courses du samedi"
-          />
-        </View>
+        </Section>
         {erreurRappel && (
-          <Text style={[styles.texte, { color: c.danger }]}>
+          <Text style={[styles.erreur, { color: c.danger }]}>
             {erreurRappel}
           </Text>
         )}
-      </View>
-      {/* Enregistrer ou changer de magasin */}
-      <View
-        style={[
-          styles.carte,
-          { backgroundColor: c.surface, borderColor: c.bordure },
-        ]}
+      </ScrollView>
+
+      {/* La fenêtre d'ajout d'un magasin */}
+      <Modal
+        visible={ajoutOuvert}
+        transparent
+        animationType="fade"
+        onRequestClose={fermerAjout}
       >
-        <Text style={[styles.sousTitre, { color: c.texte }]}>
-          {magasin ? "Changer de magasin" : "Enregistrer mon magasin"}
-        </Text>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          style={styles.voile}
+        >
+          <View style={[styles.fenetre, { backgroundColor: c.surface }]}>
+            <Text style={[styles.titreFenetre, { color: c.texte }]}>
+              Ajouter un magasin
+            </Text>
 
-        <TextInput
-          placeholder="Nom (ex. Carrefour Troyes)"
-          placeholderTextColor={c.texteDoux}
-          value={nomMagasin}
-          onChangeText={setNomMagasin}
-          style={styleChamp}
-        />
-        <TextInput
-          placeholder="Adresse (rue, code postal, ville)"
-          placeholderTextColor={c.texteDoux}
-          value={adresseMagasin}
-          onChangeText={setAdresseMagasin}
-          onSubmitEditing={enregistrerAdresse}
-          returnKeyType="done"
-          style={styleChamp}
-        />
+            <TextInput
+              placeholder="Nom (ex. Carrefour Troyes)"
+              placeholderTextColor={c.texteDoux}
+              value={nomMagasin}
+              onChangeText={setNomMagasin}
+              style={[
+                styles.champ,
+                { color: c.texte, backgroundColor: c.fond },
+              ]}
+            />
+            <TextInput
+              placeholder="Adresse (rue, code postal, ville)"
+              placeholderTextColor={c.texteDoux}
+              value={adresseMagasin}
+              onChangeText={setAdresseMagasin}
+              onSubmitEditing={enregistrerAdresse}
+              returnKeyType="done"
+              style={[
+                styles.champ,
+                { color: c.texte, backgroundColor: c.fond },
+              ]}
+            />
 
-        <BoutonPrincipal
-          libelle="Enregistrer cette adresse"
-          onPress={enregistrerAdresse}
-          desactive={recherche || adresseMagasin.trim() === ""}
-        />
-        <BoutonPrincipal
-          libelle="Je suis à mon magasin"
-          onPress={enregistrerIci}
-          desactive={recherche}
-        />
-      </View>
-    </ScrollView>
+            {recherche && <ActivityIndicator color={c.accent} />}
+            {erreur && (
+              <Text style={[styles.erreur, { color: c.danger }]}>{erreur}</Text>
+            )}
+
+            <BoutonPrincipal
+              libelle="Enregistrer cette adresse"
+              icone="map-search-outline"
+              onPress={enregistrerAdresse}
+              desactive={recherche || adresseMagasin.trim() === ""}
+              pleineLargeur
+            />
+            <BoutonPrincipal
+              libelle="Je suis à ce magasin"
+              icone="map-marker-outline"
+              variante="secondaire"
+              onPress={enregistrerIci}
+              desactive={recherche}
+              pleineLargeur
+            />
+            <BoutonPrincipal
+              libelle="Annuler"
+              variante="discret"
+              onPress={fermerAjout}
+            />
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  contenu: { padding: espacements.m, gap: espacements.m },
-  carte: {
-    padding: espacements.m,
-    gap: espacements.m,
-    borderRadius: espacements.s,
-    borderWidth: 1,
+  contenu: { padding: espacements.m, gap: espacements.l },
+  etat: { alignItems: "center", gap: espacements.s },
+  erreur: { fontSize: tailles.petit, paddingHorizontal: espacements.m },
+  voile: {
+    flex: 1,
+    justifyContent: "center",
+    padding: espacements.l,
+    backgroundColor: "rgba(0,0,0,0.5)",
   },
-  titre: { fontSize: tailles.titre, fontWeight: "700" },
-  sousTitre: { fontSize: tailles.normal, fontWeight: "700" },
-  bloc: { gap: espacements.xs },
-  nom: { fontSize: tailles.normal, fontWeight: "600" },
-  texte: { fontSize: tailles.normal },
-  distance: { fontSize: tailles.normal, fontWeight: "600" },
+  fenetre: {
+    borderRadius: arrondis.grand,
+    padding: espacements.l,
+    gap: espacements.m,
+  },
+  titreFenetre: { fontSize: tailles.titre, fontWeight: "800" },
   champ: {
-    minHeight: 44,
+    minHeight: 48,
     paddingHorizontal: espacements.m,
-    borderWidth: 1,
-    borderRadius: espacements.s,
+    borderRadius: arrondis.moyen,
     fontSize: tailles.normal,
   },
-  choix: {
-    padding: espacements.m,
-    borderWidth: 2,
-    borderRadius: espacements.s,
-    gap: espacements.xs,
-  },
-  rangee: { flexDirection: "row", alignItems: "center", gap: espacements.m },
-  infosRappel: { flex: 1, gap: espacements.xs },
 });
